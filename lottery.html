@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>彩票走势分析预测器 (学习演示版)</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f2f5; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        .container { background: white; padding: 30px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); width: 90%; max-width: 500px; text-align: center; }
+        h1 { color: #333; margin-bottom: 20px; font-size: 24px; }
+        .tabs { display: flex; justify-content: center; margin-bottom: 20px; }
+        .tab { padding: 10px 20px; cursor: pointer; border: 1px solid #ddd; background: #f9f9f9; flex: 1; }
+        .tab.active { background: #007bff; color: white; border-color: #007bff; }
+        .tab:first-child { border-radius: 5px 0 0 5px; }
+        .tab:last-child { border-radius: 0 5px 5px 0; }
+        
+        .result-area { margin: 20px 0; min-height: 80px; display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 10px; }
+        .ball { width: 40px; height: 40px; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-weight: bold; color: white; font-size: 18px; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+        .ball.red { background: linear-gradient(135deg, #ff4d4d, #cc0000); }
+        .ball.blue { background: linear-gradient(135deg, #4da6ff, #0066cc); }
+        
+        button { background: #28a745; color: white; border: none; padding: 12px 25px; border-radius: 25px; font-size: 16px; cursor: pointer; transition: 0.3s; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        button:hover { background: #218838; transform: translateY(-2px); }
+        button:active { transform: translateY(0); }
+        
+        .log-area { margin-top: 20px; text-align: left; font-size: 12px; color: #666; background: #f8f9fa; padding: 10px; border-radius: 5px; max-height: 150px; overflow-y: auto; border: 1px solid #eee; }
+        .disclaimer { margin-top: 15px; font-size: 12px; color: #999; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🎲 AI 彩票预测演示</h1>
+    
+    <div class="tabs">
+        <div class="tab active" onclick="switchType('ssq')">双色球</div>
+        <div class="tab" onclick="switchType('dlt')">大乐透</div>
+    </div>
+
+    <div id="result" class="result-area">
+        <span style="color:#aaa">点击下方按钮开始计算...</span>
+    </div>
+
+    <button onclick="predict()">基于历史数据运算预测</button>
+
+    <div class="log-area" id="logs">
+        <strong>系统日志：</strong><br>
+        > 模型已加载...<br>
+        > 等待指令...
+    </div>
+
+    <p class="disclaimer">⚠️ 郑重声明：本程序仅供编程逻辑演示，彩票均为独立随机事件，切勿用于真实赌博参考。</p>
+</div>
+
+<script>
+    // 模拟的历史数据 (实际项目中可以通过API获取)
+    // 格式：[红球数组, 蓝球数组]
+    const historyData = {
+        ssq: [ // 双色球历史
+            [[1, 5, 12, 14, 25, 30], [10]],
+            [[3, 8, 15, 19, 22, 29], [5]],
+            [[2, 6, 10, 18, 20, 31], [12]],
+            [[5, 9, 11, 23, 27, 32], [1]],
+            [[4, 12, 16, 21, 26, 33], [7]]
+        ],
+        dlt: [ // 大乐透历史
+            [[2, 11, 15, 23, 30], [4, 9]],
+            [[5, 8, 19, 25, 34], [2, 11]],
+            [[1, 14, 20, 26, 31], [5, 7]],
+            [[3, 10, 18, 22, 29], [1, 12]],
+            [[6, 13, 21, 28, 35], [3, 8]]
+        ]
+    };
+
+    let currentType = 'ssq'; // ssq (双色球) or dlt (大乐透)
+
+    function switchType(type) {
+        currentType = type;
+        document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+        event.target.classList.add('active');
+        document.getElementById('result').innerHTML = '<span style="color:#aaa">模式已切换，请重新计算</span>';
+        log(`切换模式为：${type === 'ssq' ? '双色球' : '大乐透'}`);
+    }
+
+    function log(msg) {
+        const logDiv = document.getElementById('logs');
+        logDiv.innerHTML += `> ${msg}<br>`;
+        logDiv.scrollTop = logDiv.scrollHeight;
+    }
+
+    // 核心算法：加权随机 (基于频率)
+    function weightedRandom(range, count, historyFlat) {
+        // 1. 计算每个号码在历史中出现的频率
+        let weights = {};
+        for (let i = 1; i <= range; i++) weights[i] = 1; // 初始权重为1
+
+        historyFlat.forEach(num => {
+            if (weights[num]) weights[num] += 1; // 出现过的号码权重增加（热号策略）
+            // 如果想用冷号策略，这里可以是 weights[num] += 0;
+        });
+
+        // 2. 构建加权池
+        let pool = [];
+        for (let num in weights) {
+            for (let k = 0; k < weights[num]; k++) {
+                pool.push(parseInt(num));
+            }
+        }
+
+        // 3. 抽取号码
+        let result = new Set();
+        while (result.size < count) {
+            let randomIndex = Math.floor(Math.random() * pool.length);
+            result.add(pool[randomIndex]);
+        }
+        
+        return Array.from(result).sort((a, b) => a - b);
+    }
+
+    function predict() {
+        document.getElementById('result').innerHTML = '计算中...';
+        log('正在分析历史数据趋势...');
+        
+        setTimeout(() => {
+            let config = currentType === 'ssq' 
+                ? { redRange: 33, redCount: 6, blueRange: 16, blueCount: 1 } 
+                : { redRange: 35, redCount: 5, blueRange: 12, blueCount: 2 };
+
+            // 提取历史数据用于分析
+            let hist = historyData[currentType];
+            let redHistory = hist.flatMap(h => h[0]);
+            let blueHistory = hist.flatMap(h => h[1]);
+
+            // 使用加权算法预测
+            let redPred = weightedRandom(config.redRange, config.redCount, redHistory);
+            let bluePred = weightedRandom(config.blueRange, config.blueCount, blueHistory);
+
+            log(`计算完成! 推荐红球: ${JSON.stringify(redPred)}`);
+            
+            // 渲染结果
+            let html = '';
+            redPred.forEach(n => html += `<div class="ball red">${n.toString().padStart(2, '0')}</div>`);
+            bluePred.forEach(n => html += `<div class="ball blue">${n.toString().padStart(2, '0')}</div>`);
+            
+            document.getElementById('result').innerHTML = html;
+        }, 800); // 模拟计算延迟
+    }
+</script>
+
+</body>
+</html>
